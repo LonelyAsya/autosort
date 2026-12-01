@@ -118,7 +118,7 @@ class App:
                         variable=self.by_month_var, command=self.toggle_by_month).grid(
             row=2, column=0, columnspan=2, sticky="w", **pad)
         button(sort, "Проверка на дубли в конечной папке", self.do_dupes_target, 2, 2)
-        button(sort, "Пересчитать категории", self.do_recategorize, 2, 3)
+        button(sort, "Переложить разобранное", self.do_recategorize, 2, 3)
 
         dupes = block("Дубли", 2, 4)
         self.dupes_var = tk.StringVar()
@@ -396,17 +396,20 @@ class App:
         def job(cfg, db):
             pipe = self.pipeline(cfg, db)
             changed, plan = pipe.recategorize()
-            self.log(f"Категории и свои папки пересчитаны по тегам из базы. Папка сменилась у файлов: {changed}")
+            self.log(f"Категории и свои папки пересчитаны по тегам из базы. Категория сменилась у файлов: {changed}")
             if not plan:
+                self.log("Все разложенные файлы уже лежат там, где им место по текущим настройкам.")
                 return
             counts = Counter(cfg.folder_name(m.type, m.category) + (f" / {m.category}" if m.type == "art" else "")
                              for m in plan)
             summary = "\n".join(f"  → {cat}: {n}" for cat, n in counts.most_common())
-            self.log(f"Уже разложенных, которые поедут в другую папку: {len(plan)}\n{summary}")
-            if self.ask(f"Переложить {len(plan)} уже разложенных файлов в новые папки?\n\n{summary}\n\n"
+            self.log(f"Разложенных, которые поедут в другую папку: {len(plan)}\n{summary}")
+            if self.ask(f"Переложить {len(plan)} разложенных файлов внутри папки «Куда раскладывать» "
+                        f"по текущим настройкам?\n\n{summary}\n\n"
+                        "Файлы не возвращаются в исходную папку и не скачиваются заново. "
                         "Это можно будет откатить."):
                 pipe.apply(plan)
-        self.run_task("Пересчёт категорий", job, need_source=False)
+        self.run_task("Перекладка", job, need_source=False)
 
     def do_dupes(self, folder: Path) -> None:
         """Отпечатки всех файлов папки и окно разбора дублей в браузере."""

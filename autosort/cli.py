@@ -68,7 +68,7 @@ def _main(argv: list[str] | None = None) -> None:
         if name == "dupes-only":
             p.add_argument("--folder", help="искать дубли в этой папке, а не во всей библиотеке")
 
-    p = sub.add_parser("recategorize", help="Пересчитать категории по тегам из базы (без нейросети и скачивания)")
+    p = sub.add_parser("recategorize", help="Пересчитать категории и переложить разобранное внутри результата по текущим настройкам")
     p.add_argument("-y", "--yes", action="store_true", help="не спрашивать подтверждение перекладки")
     p = sub.add_parser("report", help="Сделать отчёт (report.txt)")
     p.add_argument("-o", "--output", help="куда сохранить отчёт")
@@ -115,7 +115,7 @@ def run(args, cfg, db: Database) -> None:
     elif args.cmd == "recategorize":
         pipe = Pipeline(cfg, db)
         changed, plan = pipe.recategorize()
-        print(f"Категория изменилась у артов: {changed}")
+        print(f"Категория изменилась у файлов: {changed}")
         if plan:
             print_plan_summary(plan, cfg)
             if args.yes or input("Переложить уже разложенные? [y/N] ").strip().lower() in ("y", "д", "да", "yes"):

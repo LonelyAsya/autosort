@@ -416,11 +416,12 @@ class Pipeline:
     # --- пересчёт категорий по тегам из базы ---
 
     def recategorize(self) -> tuple[int, list[PlannedMove]]:
-        """Применяет текущие категории артов и свои папки к уже разобранным файлам
-        без нейросети и без скачивания: по тегам и именам из базы.
+        """Применяет текущие категории, свои папки и раскладку к уже разобранным файлам
+        без нейросети и без скачивания: по тегам, именам и датам из базы.
 
-        Возвращает, у скольких файлов сменилась папка, и план перекладки тех,
-        что уже разложены. Ещё не разложенные просто получат новую папку.
+        Возвращает, у скольких файлов сменилась категория, и план перекладки разложенных файлов
+        внутри «Куда раскладывать» — туда, где им место по текущим настройкам.
+        Ещё не разложенные просто получат новую папку.
         """
         rows = self.db.conn.execute(
             "SELECT * FROM files WHERE type IS NOT NULL AND status IN ('analyzed', 'moved')").fetchall()
@@ -444,15 +445,21 @@ class Pipeline:
             same = new_type == row["type"] and category == row["category"]
             if not same or base == "art" or row["base_type"] is None:
                 self.db.set_classification(row["id"], new_type, base, category, extra)
-            if same:
+            if not same:
+                changed += 1
+            if row["status"] != "moved":
                 continue
-            changed += 1
-            if row["status"] == "moved":
-                current = Path(row["path"])
-                dst = unique_path(self.target_for({**dict(row), "type": new_type, "category": category},
-                                                  current.name), reserved)
-                reserved.add(dst)
-                plan.append(PlannedMove(row["id"], current, dst, new_type, category))
+            # Разложенный файл перекладывается внутри «Куда раскладывать», если по текущим настройкам
+            # ему место в другой папке: сменилась категория, имя папки, раскладка по месяцам.
+            current = Path(row["path"])
+            if not self._in_target(current):
+                continue
+            wanted = self.target_for({**dict(row), "type": new_type, "category": category}, current.name)
+            if wanted.parent == current.parent:
+                continue
+            dst = unique_path(wanted, reserved)
+            reserved.add(dst)
+            plan.append(PlannedMove(row["id"], current, dst, new_type, category))
         return changed, plan
 
     # --- только отпечатки (для режима «Только дубли») ---

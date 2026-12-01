@@ -599,3 +599,20 @@ def test_month_from_date_is_split_into_year_and_month(cfg, db):
     [m] = pipe.scan()
     year, month = m.dst.parent.parts[-2:]
     assert len(year) == 4 and year.isdigit() and len(month) == 2
+
+
+def test_relayout_inside_target(cfg, db):
+    make_library(cfg)
+    cfg.by_month = False
+    pipe = Pipeline(cfg, db, tagger(), progress=False)
+    pipe.apply(pipe.scan())
+    moved = db.conn.execute("SELECT COUNT(*) FROM files WHERE status = 'moved'").fetchone()[0]
+    assert pipe.recategorize()[1] == []  # всё уже на своих местах
+    cfg.by_month = True  # включили раскладку по месяцам — переложить внутри результата
+    _, plan = pipe.recategorize()
+    assert len(plan) == moved
+    assert all(pipe._in_target(m.src) and m.dst.parent.name == "2024-05" for m in plan)
+    pipe.apply(plan)
+    rows = db.conn.execute("SELECT path FROM files WHERE status = 'moved'").fetchall()
+    assert all(Path(r["path"]).exists() and Path(r["path"]).parent.name == "2024-05" for r in rows)
+    assert not any(cfg.source.rglob("*.png"))  # в источник ничего не вернулось

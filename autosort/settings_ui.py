@@ -222,7 +222,7 @@ class SettingsWindow:
         i = self._selected_custom()
         if i is not None and messagebox.askyesno(
                 "Свои папки", f"Убрать папку «{self.custom[i]['name']}» из правил?\n\nУже разложенные файлы "
-                "останутся на месте, пока вы не нажмёте «Пересчитать категории».", parent=self.win):
+                "останутся на месте, пока вы не нажмёте «Переложить разобранное».", parent=self.win):
             del self.custom[i]
             self.custom_dirty = True
             self._fill_custom(i)
