@@ -575,3 +575,27 @@ def test_changed_mtime_does_not_reanalyze(cfg, db):
     pipe.analyzer.analyze = lambda path: calls.append(path) or real(path)
     pipe.scan()
     assert calls == []
+
+
+def test_full_recheck_keeps_year_folders(cfg, db):
+    year = cfg.source / "2025"
+    month = year / "01"
+    month.mkdir(parents=True)
+    noise_image(30).save(month / "11111111_p0.png")
+    cfg.by_month = True
+    pipe = Pipeline(cfg, db, tagger(), progress=False)
+    [first] = pipe.scan()
+    assert first.dst.parent.parts[-2:] == ("2025", "01")
+    # «Откуда» указали прямо на папку года и перепроверили всё — год в пути назначения остаётся
+    cfg.source = year
+    [again] = pipe.scan(full=True)
+    assert again.dst.parent.parts[-2:] == ("2025", "01")
+
+
+def test_month_from_date_is_split_into_year_and_month(cfg, db):
+    noise_image(31).save(cfg.source / "11111111_p0.png")  # прямо в корне источника
+    cfg.by_month = True
+    pipe = Pipeline(cfg, db, tagger(), progress=False)
+    [m] = pipe.scan()
+    year, month = m.dst.parent.parts[-2:]
+    assert len(year) == 4 and year.isdigit() and len(month) == 2

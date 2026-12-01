@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -302,12 +303,24 @@ class Pipeline:
         if row["type"] == "art" and row["category"]:
             parts.append(row["category"])
         if self.cfg.by_month:
-            month = row["month"] or (row["taken_at"] or "")[:7]
-            if not month and row["mtime"]:
-                month = datetime.fromtimestamp(row["mtime"]).strftime("%Y-%m")
-            if month:
-                parts.extend(month.split("/"))  # «2024/05» → подпапки 2024/05, как в источнике
+            parts.extend(self._month_parts(row))
         return self.cfg.target.joinpath(*parts, filename)
+
+    def _month_parts(self, row) -> list[str]:
+        """Подпапки года и месяца: «2024/05» из источника — как есть, иначе год и месяц по дате снимка."""
+        date = (row["taken_at"] or "")[:7]
+        if not date and row["mtime"]:
+            date = datetime.fromtimestamp(row["mtime"]).strftime("%Y-%m")
+        month = (row["month"] or "").strip("/")
+        if not month:
+            return date.split("-") if date else []
+        parts = month.split("/")
+        if _YEAR.search(month):
+            return parts
+        # В имени папки нет года — например, «Откуда» указывает прямо на папку 2025, и месяц
+        # называется просто «01». Год берём из имени папки источника, иначе из даты снимка.
+        year = self.cfg.source.name if _YEAR.fullmatch(self.cfg.source.name) else date[:4]
+        return [year, *parts] if year else parts
 
     # --- перенос и откат ---
 
@@ -487,6 +500,9 @@ class Pipeline:
         if downloaded:
             hydration.track(file_id, path)
         return 1
+
+
+_YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 
 
 def unique_path(path: Path, reserved: set[Path]) -> Path:
